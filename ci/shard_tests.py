@@ -34,12 +34,19 @@ def split_by_count(files, total):
     return {i: files[i::total] for i in range(total)}
 
 
+def suite_key(test_file):
+    """junitreport names a suite after its file as a dotted path without
+    `_test.dart`: packages/money/test/money_test.dart -> packages.money.test.money"""
+    return "." + test_file[: -len("_test.dart")].replace("/", ".")
+
+
 def durations_from_junit(path, files):
-    """Sum test case durations per test file. Suite names end with the file path."""
+    """Sum test case durations per test file."""
+    keys = {suite_key(f): f for f in files}
     seconds = {}
     for suite in ET.parse(path).getroot().iter("testsuite"):
         name = suite.get("name", "")
-        match = next((f for f in files if name.endswith(f)), None)
+        match = next((f for key, f in keys.items() if name.endswith(key)), None)
         if match:
             seconds[match] = seconds.get(match, 0.0) + sum(
                 float(c.get("time") or 0) for c in suite.iter("testcase"))

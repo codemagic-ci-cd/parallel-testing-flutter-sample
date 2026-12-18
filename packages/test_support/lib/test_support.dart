@@ -3,21 +3,28 @@ library;
 
 import 'dart:io';
 
-/// Stands in for the time a real test spends on I/O, rendering or setup.
+/// Iterations of the busy loop per unit of work. One unit is roughly eight
+/// seconds of CPU time on a Codemagic linux_x2 machine.
+const iterationsPerUnit = 2000000000;
+
+/// Stands in for the CPU time a real test spends rendering, parsing or
+/// computing. It is CPU work, not a sleep, so test files that run at the same
+/// time compete for cores the way real tests do.
 ///
-/// The sample uses it so that each test file takes a known amount of time and
-/// the effect of sharding is visible in build logs.
-///
-/// Two environment variables exist only to exercise failure handling:
-/// * `HANG_SHARD`: when it equals `SHARD_INDEX`, the work never finishes, so
-///   the coordinator's timeout and cancel path can be tested.
-Future<void> simulateWork(int seconds) async {
+/// `HANG_SHARD` exists only to exercise failure handling: when it equals
+/// `SHARD_INDEX`, the work never finishes, so the coordinator's timeout and
+/// cancel path can be tested.
+Future<void> simulateWork(int units) async {
   final env = Platform.environment;
   final hangShard = env['HANG_SHARD'];
   if (hangShard != null && hangShard == (env['SHARD_INDEX'] ?? '0')) {
     await Future<void>.delayed(const Duration(hours: 2));
   }
-  await Future<void>.delayed(Duration(seconds: seconds));
+  var x = 1;
+  for (var i = 0; i < units * iterationsPerUnit; i++) {
+    x = (x * 1103515245 + 12345) & 0x7fffffff;
+  }
+  if (x < 0) throw StateError('unreachable');
 }
 
 /// True when the run should include one deliberately failing test.

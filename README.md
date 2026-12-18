@@ -26,8 +26,9 @@ Companion to the Codemagic docs page on fan-out / fan-in builds.
 
 ## Simulated test time
 
-Each test file calls `simulateWork(seconds)` so the suite takes a predictable
-amount of time and the effect of sharding shows up in build durations. Two
+Each test file calls `simulateWork(units)`, a CPU-bound loop, so the suite
+behaves like a slow real-world suite: test files that run at the same time
+compete for cores, and the effect of sharding shows up in build durations. Two
 environment variables exist only to exercise failure handling:
 
 - `FAIL_ONE_TEST=true` makes one test in `validators` fail.
