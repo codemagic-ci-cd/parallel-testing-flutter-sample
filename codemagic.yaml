@@ -39,13 +39,16 @@ workflows:
     cache:
       cache_paths:
         - $HOME/.pub-cache
+    # Pushes to main and pull requests into main. Pushes to other branches
+    # don't start a run, so an open pull request isn't tested twice.
     triggering:
       events:
         - push
         - pull_request
       branch_patterns:
-        - pattern: '*'
+        - pattern: main
           include: true
+          source: false # for pull requests, match the target branch
     scripts:
       - name: Install tools
         script: |
