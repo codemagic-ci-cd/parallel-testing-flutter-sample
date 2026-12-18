@@ -3,5 +3,7 @@
 set -euo pipefail
 shopt -s nullglob
 for report in test-results/*.json; do
-  dart pub global run junitreport:tojunit --input "$report" --output "${report%.json}.xml"
+  # --base strips the clone path, so suites are named like packages.money.test.money
+  dart pub global run junitreport:tojunit --base "$PWD/" \
+    --input "$report" --output "${report%.json}.xml"
 done

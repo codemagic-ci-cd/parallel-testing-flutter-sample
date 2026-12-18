@@ -37,7 +37,7 @@ def split_by_count(files, total):
 def suite_key(test_file):
     """junitreport names a suite after its file as a dotted path without
     `_test.dart`: packages/money/test/money_test.dart -> packages.money.test.money"""
-    return "." + test_file[: -len("_test.dart")].replace("/", ".")
+    return test_file[: -len("_test.dart")].replace("/", ".")
 
 
 def durations_from_junit(path, files):
@@ -46,7 +46,9 @@ def durations_from_junit(path, files):
     seconds = {}
     for suite in ET.parse(path).getroot().iter("testsuite"):
         name = suite.get("name", "")
-        match = next((f for key, f in keys.items() if name.endswith(key)), None)
+        # Merged reports prefix suite names with their source, as in "[shard-1] ".
+        name = name.split("] ", 1)[-1]
+        match = next((f for key, f in keys.items() if name == key or name.endswith("." + key)), None)
         if match:
             seconds[match] = seconds.get(match, 0.0) + sum(
                 float(c.get("time") or 0) for c in suite.iter("testcase"))
