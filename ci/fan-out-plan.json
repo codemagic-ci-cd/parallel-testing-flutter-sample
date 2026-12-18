@@ -1,0 +1,5 @@
+{
+  "workflow_id": "flutter-test-shard",
+  "instance_type": "linux_x2",
+  "shards": 3
+}

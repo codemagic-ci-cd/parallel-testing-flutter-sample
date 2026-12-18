@@ -1,0 +1,27 @@
+name: fan_out_flutter_sample
+publish_to: none
+
+environment:
+  sdk: ^3.9.0
+
+workspace:
+  - packages/test_support
+  - packages/money
+  - packages/text_tools
+  - packages/validators
+  - packages/ui_kit
+
+dev_dependencies:
+  melos: ^8.0.0
+
+melos:
+  scripts:
+    # Runs this machine's share of the tests in every package that has a
+    # test/ folder, two packages at a time.
+    test:shard:
+      description: Run the test files assigned to this shard
+      exec:
+        command: bash "$MELOS_ROOT_PATH/ci/test_package.sh"
+        concurrency: 2
+      packageFilters:
+        dirExists: test

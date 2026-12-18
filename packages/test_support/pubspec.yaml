@@ -1,0 +1,7 @@
+name: test_support
+description: Helpers shared by the sample test suites.
+publish_to: none
+resolution: workspace
+
+environment:
+  sdk: ^3.9.0

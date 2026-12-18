@@ -1,0 +1,162 @@
+workflows:
+  # --- SINGLE MACHINE ---
+  # All packages on one machine, several at a time. Start here: fan-out only
+  # pays off once this is too slow.
+  flutter-tests-single-machine:
+    name: Flutter tests (single machine)
+    instance_type: linux_x2
+    max_build_duration: 30
+    environment:
+      flutter: stable
+    cache:
+      cache_paths:
+        - $HOME/.pub-cache
+    scripts:
+      - name: Install Melos
+        script: dart pub global activate melos
+      - name: Resolve the workspace once
+        script: melos bootstrap
+      - name: Test all packages
+        script: |
+          melos exec --concurrency=4 --dir-exists=test -- \
+            flutter test --no-pub
+
+  # --- COORDINATOR ---
+  # Starts shards 1 and 2 on other machines, runs shard 0 itself, then waits
+  # for the others and publishes one merged test report.
+  flutter-tests:
+    name: Flutter tests (3 shards)
+    instance_type: linux_x2
+    max_build_duration: 60
+    environment:
+      flutter: stable
+      groups:
+        - codemagic_api # CODEMAGIC_API_TOKEN
+      vars:
+        SHARD_INDEX: 0
+        SHARD_TOTAL: 3
+        FAN_OUT_TIMEOUT: 1800 # cancel shards still running after 30 minutes
+    cache:
+      cache_paths:
+        - $HOME/.pub-cache
+    triggering:
+      events:
+        - push
+        - pull_request
+      branch_patterns:
+        - pattern: '*'
+          include: true
+    scripts:
+      - name: Install tools
+        script: |
+          dart pub global activate melos
+          dart pub global activate junitreport
+      - name: Resolve the workspace once
+        script: melos bootstrap
+      # Start the other shards only after setup succeeded, so a broken setup
+      # doesn't leave child builds running.
+      - name: Start shard builds
+        script: python3 ci/fan_out.py start --plan ci/fan-out-plan.json
+      - name: Run shard 0 on this machine
+        script: |
+          python3 ci/shard_tests.py select --index 0 --total "$SHARD_TOTAL"
+          melos run test:shard --no-select
+        # Keep going so the wait step always runs and reports every failure.
+        ignore_failure: true
+      - name: Convert results to JUnit
+        script: ci/to_junit.sh
+      - name: Wait for shards and merge results
+        script: |
+          python3 ci/fan_out.py wait \
+            --local-name shard-0 \
+            --local-results "test-results/*.xml" \
+            --output test-results/merged/fan-out-merged.xml
+        test_report: test-results/merged/fan-out-merged.xml
+    artifacts:
+      - test-results/merged/fan-out-merged.xml
+
+  # --- COORDINATOR, SPLIT BY DURATION ---
+  # Same as above, but splits test files by how long they took in the last
+  # passing run instead of by file count.
+  flutter-tests-by-duration:
+    name: Flutter tests (3 shards, split by duration)
+    instance_type: linux_x2
+    max_build_duration: 60
+    environment:
+      flutter: stable
+      groups:
+        - codemagic_api
+      vars:
+        SHARD_INDEX: 0
+        SHARD_TOTAL: 3
+        FAN_OUT_TIMEOUT: 1800
+    cache:
+      cache_paths:
+        - $HOME/.pub-cache
+    scripts:
+      - name: Install tools
+        script: |
+          dart pub global activate melos
+          dart pub global activate junitreport
+      - name: Resolve the workspace once
+        script: melos bootstrap
+      - name: Split test files by duration
+        script: |
+          python3 ci/fan_out.py last-report \
+            --workflow-id flutter-tests-by-duration \
+            --output .fan-out/timings.xml
+          python3 ci/shard_tests.py plan --total "$SHARD_TOTAL" \
+            --timings .fan-out/timings.xml --output .fan-out/split.json
+      - name: Start shard builds
+        script: |
+          python3 ci/fan_out.py start --plan ci/fan-out-plan.json \
+            --split .fan-out/split.json
+      - name: Run shard 0 on this machine
+        script: |
+          python3 ci/shard_tests.py select --index 0 --total "$SHARD_TOTAL" \
+            --split .fan-out/split.json
+          melos run test:shard --no-select
+        ignore_failure: true
+      - name: Convert results to JUnit
+        script: ci/to_junit.sh
+      - name: Wait for shards and merge results
+        script: |
+          python3 ci/fan_out.py wait \
+            --local-name shard-0 \
+            --local-results "test-results/*.xml" \
+            --output test-results/merged/fan-out-merged.xml
+        test_report: test-results/merged/fan-out-merged.xml
+    artifacts:
+      - test-results/merged/fan-out-merged.xml
+
+  # --- SHARD ---
+  # Started only by a coordinator through the REST API. SHARD_INDEX,
+  # SHARD_TOTAL and FAN_OUT_COMMIT arrive as environment overrides.
+  flutter-test-shard:
+    name: Flutter test shard
+    instance_type: linux_x2
+    max_build_duration: 45
+    environment:
+      flutter: stable
+    cache:
+      cache_paths:
+        - $HOME/.pub-cache
+    scripts:
+      - name: Check out the coordinator's commit
+        script: ci/checkout_commit.sh
+      - name: Install tools
+        script: |
+          dart pub global activate melos
+          dart pub global activate junitreport
+      - name: Resolve the workspace once
+        script: melos bootstrap
+      - name: Run this shard's tests
+        script: |
+          python3 ci/shard_tests.py select --index "$SHARD_INDEX" --total "$SHARD_TOTAL"
+          status=0
+          melos run test:shard --no-select || status=$?
+          ci/to_junit.sh
+          exit $status
+        test_report: test-results/*.xml
+    artifacts:
+      - test-results/*.xml
