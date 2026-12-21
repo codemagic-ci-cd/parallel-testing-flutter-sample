@@ -15,7 +15,7 @@ Companion to the Codemagic docs page on fan-out / fan-in builds.
 | `ci/fan_out.py` | Coordinator: starts child builds, waits, merges JUnit |
 | `ci/shard_tests.py` | Assigns test files to shards (by count or by duration) |
 | `ci/test_package.sh` | Runs one package's share of the tests (`melos run test:shard`) |
-| `ci/checkout_commit.sh` | Makes a shard test the coordinator's commit |
+| `ci/checkout_commit.sh` | Makes a shard test the same code as the coordinator, including pull request merges |
 
 ## Setup
 
