@@ -4,7 +4,7 @@ A Melos workspace whose tests run on several Codemagic machines at once. The
 coordinator workflow starts shard builds through the Codemagic REST API, runs
 one shard itself, waits for the rest and publishes one merged JUnit report.
 
-Companion to the Codemagic docs page on fan-out / fan-in builds.
+Companion to the Codemagic docs guide [Parallel testing on multiple machines](https://docs.codemagic.io/yaml-testing/parallel-testing/).
 
 ## Layout
 
