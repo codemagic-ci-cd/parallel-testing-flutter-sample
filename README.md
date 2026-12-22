@@ -1,4 +1,4 @@
-# Fan-out / fan-in sample: sharded Flutter tests
+# Parallel testing sample: sharded Flutter tests
 
 A Melos workspace whose tests run on several Codemagic machines at once. The
 coordinator workflow starts shard builds through the Codemagic REST API, runs
