@@ -37,4 +37,4 @@ environment variables exist only to exercise failure handling:
 To pass them from the coordinator to every shard, also set
 `FAN_OUT_FORWARD_VARS=FAIL_ONE_TEST,HANG_SHARD`.
 
-<!-- Branch used to check which status checks a pull request gets. Safe to delete. -->
+<!-- Branch used to check pull request status checks and pull request merges. Safe to delete. -->
